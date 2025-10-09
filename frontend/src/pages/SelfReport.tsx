@@ -45,20 +45,23 @@ const SelfReport = () => {
     return (
         <div className="min-h-screen bg-background">
             {/* Header */}
-            <div className="border-b bg-card">
-                <div className="container mx-auto px-4 py-6">
-                    <div className="flex items-center justify-between mb-4">
-                        <Button variant="ghost" asChild className="text-muted-foreground hover:text-foreground">
-                            <Link to="/" className="flex items-center gap-2">
-                                <ArrowLeft className="h-4 w-4" />
-                                Back to Dashboard
+            <div className="border-b bg-card/50 backdrop-blur-sm">
+                <div className="container mx-auto px-4 py-4">
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-4">
+                            <Link to="/" className="text-2xl font-bold text-primary">
+                                AI Incident Self-Reporting
                             </Link>
-                        </Button>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Button variant="outline" asChild>
+                                <Link to="/">
+                                    <ArrowLeft className="h-4 w-4 mr-2" />
+                                    Back to Dashboard
+                                </Link>
+                            </Button>
+                        </div>
                     </div>
-                    <h1 className="text-3xl font-bold text-center">AI Incident Self-Reporting</h1>
-                    <p className="text-center text-muted-foreground mt-2 max-w-2xl mx-auto">
-                        Report AI-related incidents to help improve safety and awareness in the AI community
-                    </p>
                 </div>
             </div>
 

@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { FileText, Database, Map, BarChart3, AlertTriangle, Shield, Code, Download } from 'lucide-react';
+import { useAdminAccess } from '@/hooks/useAdminAccess';
 import axios from 'axios';
 
 export const Dashboard = () => {
@@ -30,6 +31,9 @@ export const Dashboard = () => {
 
   const [viewMode, setViewMode] = useState<'map' | 'chart'>('map')
   const [chartType, setChartType] = useState<'bar' | 'pie'>('bar')
+
+  // Check admin access for conditional rendering
+  const { hasAccess: hasAdminAccess } = useAdminAccess();
 
   useEffect(() => {
     console.log("##########")
@@ -57,40 +61,41 @@ export const Dashboard = () => {
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
-      <div className="border-b border-border/50 bg-card/50 backdrop-blur-sm">
-        <div className="max-w-7xl mx-auto px-4 py-4">
+      <div className="border-b bg-card/50 backdrop-blur-sm">
+        <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold">AI Incident Dashboard</h1>
-              <p className="text-sm text-muted-foreground">
-                Monitoring AI-related incidents and their impact globally
-              </p>
+            <div className="flex items-center gap-4">
+              <Link to="/" className="text-2xl font-bold text-primary">
+                AI Incident Dashboard
+              </Link>
             </div>
             <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" asChild>
+              <Button variant="outline" asChild>
                 <Link to="/api-docs" title="API Documentation">
                   <Code className="h-4 w-4 mr-2" />
                   API Docs
                 </Link>
               </Button>
-              <Button variant="outline" size="sm" asChild>
+              <Button variant="outline" asChild>
                 <Link to="/csv-subscription" title="CSV Data Subscription">
                   <Download className="h-4 w-4 mr-2" />
                   CSV Export
                 </Link>
               </Button>
-              <Button variant="default" size="sm" asChild className="bg-orange-600 hover:bg-orange-700 text-white">
+              <Button variant="default" asChild className="bg-orange-600 hover:bg-orange-700 text-white">
                 <Link to="/self-report" title="Report an AI Incident">
                   <AlertTriangle className="h-4 w-4 mr-2" />
                   Report Incident
                 </Link>
               </Button>
-              <Button variant="ghost" size="sm" asChild>
-                <Link to="/admin" title="Admin Panel">
-                  <Shield className="h-4 w-4 mr-2" />
-                  Admin
-                </Link>
-              </Button>
+              {hasAdminAccess && (
+                <Button variant="ghost" asChild>
+                  <Link to="/admin" title="Admin Panel">
+                    <Shield className="h-4 w-4 mr-2" />
+                    Admin
+                  </Link>
+                </Button>
+              )}
             </div>
           </div>
         </div>

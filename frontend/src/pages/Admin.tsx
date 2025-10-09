@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -9,6 +9,7 @@ import { useToast } from '@/hooks/use-toast';
 import { ArrowLeft, Shield, Eye, Check, X, Trash2, Calendar, MapPin, Tag, Edit, AlertTriangle } from 'lucide-react';
 import { getStoredReports, updateReportStatus, deleteReport, updateReport, SelfReportSubmission } from '@/services/adminService';
 import { EditReportForm } from '@/components/forms/EditReportForm';
+import { useAdminAccess } from '@/hooks/useAdminAccess';
 
 const Admin = () => {
     const [reports, setReports] = useState<SelfReportSubmission[]>([]);
@@ -17,11 +18,32 @@ const Admin = () => {
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const { toast } = useToast();
+    const navigate = useNavigate();
 
-    // Load reports on component mount
+    // Use the admin access hook
+    const { hasAccess, clientIP, isLoading: isCheckingAccess } = useAdminAccess();
+
+    // Handle access denied
     useEffect(() => {
-        loadReports();
-    }, []);
+        if (hasAccess === false) {
+            toast({
+                title: "Access Denied",
+                description: `Your IP address (${clientIP}) is not authorized for admin access.`,
+                variant: "destructive",
+            });
+            // Redirect to main page after showing toast
+            setTimeout(() => {
+                navigate('/');
+            }, 2000);
+        }
+    }, [hasAccess, clientIP, toast, navigate]);
+
+    // Load reports after access is confirmed
+    useEffect(() => {
+        if (hasAccess === true) {
+            loadReports();
+        }
+    }, [hasAccess]);
 
     const loadReports = async () => {
         setIsLoading(true);
@@ -160,26 +182,38 @@ const Admin = () => {
     const rejectedReports = reports.filter(r => r.status === 'rejected');
     const junkReports = reports.filter(r => r.status === 'junk');
 
+    // Show loading while checking access or if access denied (before redirect)
+    if (hasAccess !== true) {
+        return (
+            <div className="min-h-screen bg-background flex items-center justify-center">
+                <div className="text-center">
+                    <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+                    <p className="text-muted-foreground">
+                        {hasAccess === null ? 'Checking admin access...' : 'Redirecting to main page...'}
+                    </p>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className="min-h-screen bg-background">
             {/* Header */}
-            <div className="border-b bg-card">
-                <div className="container mx-auto px-4 py-6">
-                    <div className="flex items-center justify-between mb-4">
-                        <Button variant="ghost" asChild className="text-muted-foreground hover:text-foreground">
-                            <Link to="/" className="flex items-center gap-2">
-                                <ArrowLeft className="h-4 w-4" />
-                                Back to Dashboard
+            <div className="border-b bg-card/50 backdrop-blur-sm">
+                <div className="container mx-auto px-4 py-4">
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-4">
+                            <Link to="/" className="text-2xl font-bold text-primary">
+                                Admin Panel
                             </Link>
-                        </Button>
-                    </div>
-                    <div className="flex items-center gap-3">
-                        <Shield className="h-8 w-8 text-blue-600" />
-                        <div>
-                            <h1 className="text-3xl font-bold">Admin Panel</h1>
-                            <p className="text-muted-foreground mt-1">
-                                Review and manage submitted AI incident reports
-                            </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Button variant="outline" asChild>
+                                <Link to="/">
+                                    <ArrowLeft className="h-4 w-4 mr-2" />
+                                    Back to Dashboard
+                                </Link>
+                            </Button>
                         </div>
                     </div>
                 </div>

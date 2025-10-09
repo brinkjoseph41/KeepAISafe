@@ -11,9 +11,10 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Download, Mail, Calendar, Filter, FileSpreadsheet, ExternalLink, CheckCircle } from 'lucide-react';
+import { Download, Mail, Calendar, Filter, FileSpreadsheet, ExternalLink, CheckCircle, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
+import { countries } from '@/data/mockIncidents';
 
 const subscriptionSchema = z.object({
     email: z.string().email('Please enter a valid email address'),
@@ -35,59 +36,94 @@ type SubscriptionFormData = z.infer<typeof subscriptionSchema>;
 export default function CsvSubscription() {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isSubscribed, setIsSubscribed] = useState(false);
+    const [countrySearch, setCountrySearch] = useState('');
+
+    // Define arrays first before using them in defaultValues
+    const categories = [
+        'Autonomous Mobility',
+        'Industrial & Workplace Robotics',
+        'Clinical & Medical AI',
+        'Consumer Chatbots & LLM Advice',
+        'AI-Generated Manipulation & Abuse',
+        'Public Safety & Critical Infrastructure'
+    ];
+
+    const severities = [
+        'Death', 'Accident'
+    ];
 
     const form = useForm<SubscriptionFormData>({
         resolver: zodResolver(subscriptionSchema),
         defaultValues: {
             email: '',
             frequency: 'weekly',
-            categories: [],
+            categories: categories, // All categories selected by default
             countries: [],
-            severities: [],
+            severities: severities, // All severities selected by default
             format: 'csv',
             includeMetadata: true,
             notes: ''
         }
     });
 
-    const categories = [
-        'AI Death', 'AI Accident', 'AI Bias', 'AI Privacy Violation',
-        'AI Security Breach', 'AI Misinformation', 'AI Job Displacement',
-        'AI System Failure', 'AI Manipulation', 'Other AI Incident'
-    ];
+    // Using the full list of countries from the data file (197 countries)
+    // Filter countries based on search term
+    const filteredCountries = countries.filter(country =>
+        country.toLowerCase().includes(countrySearch.toLowerCase())
+    );
 
-    const severities = [
-        'Critical', 'High', 'Medium', 'Low'
-    ];
+    const handleSelectAllCountries = (field: any, checked: boolean) => {
+        if (checked) {
+            // Select all filtered countries
+            const currentCountries = field.value || [];
+            const newCountries = [...new Set([...currentCountries, ...filteredCountries])];
+            field.onChange(newCountries);
+        } else {
+            // Unselect all filtered countries
+            const currentCountries = field.value || [];
+            const newCountries = currentCountries.filter((country: string) => !filteredCountries.includes(country));
+            field.onChange(newCountries);
+        }
+    };
 
-    const countries = [
-        'United States', 'United Kingdom', 'Canada', 'Germany', 'France',
-        'Japan', 'China', 'India', 'Australia', 'Brazil', 'Other'
-    ];
+    const areAllFilteredCountriesSelected = (selectedCountries: string[]) => {
+        return filteredCountries.length > 0 && filteredCountries.every(country => selectedCountries?.includes(country));
+    };
+
+    const areSomeFilteredCountriesSelected = (selectedCountries: string[]) => {
+        return filteredCountries.some(country => selectedCountries?.includes(country));
+    };
 
     const onSubmit = async (data: SubscriptionFormData) => {
         setIsSubmitting(true);
         try {
-            // Simulate API call - in real implementation, this would call your backend
-            await new Promise(resolve => setTimeout(resolve, 2000));
+            // Call the real backend API
+            const response = await fetch(`http://${window.location.hostname}:8800/subscriptions/csv`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(data),
+            });
 
-            console.log('Subscription data:', data);
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.detail || 'Failed to create subscription');
+            }
 
-            // Store subscription locally for now (in real app, send to backend)
-            const subscription = {
-                ...data,
-                id: Date.now().toString(),
-                createdAt: new Date().toISOString(),
-                status: 'active'
-            };
-
-            const existingSubscriptions = JSON.parse(localStorage.getItem('csvSubscriptions') || '[]');
-            localStorage.setItem('csvSubscriptions', JSON.stringify([...existingSubscriptions, subscription]));
+            const result = await response.json();
+            console.log('Subscription created:', result);
 
             setIsSubscribed(true);
-            toast.success('Successfully subscribed to CSV exports!');
+
+            if (result.confirmation_email_sent) {
+                toast.success('Successfully subscribed! Check your email for confirmation details.');
+            } else {
+                toast.success('Subscription created successfully! Note: Confirmation email could not be sent, but your subscription is active.');
+            }
         } catch (error) {
-            toast.error('Failed to create subscription. Please try again.');
+            console.error('Subscription error:', error);
+            toast.error(error instanceof Error ? error.message : 'Failed to create subscription. Please try again.');
         } finally {
             setIsSubmitting(false);
         }
@@ -97,14 +133,13 @@ export default function CsvSubscription() {
         return (
             <div className="min-h-screen bg-background">
                 {/* Header */}
-                <div className="border-b bg-white/50 backdrop-blur-sm sticky top-0 z-40">
+                <div className="border-b bg-card/50 backdrop-blur-sm sticky top-0 z-40">
                     <div className="container mx-auto px-4 py-4">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-4">
                                 <Link to="/" className="text-2xl font-bold text-primary">
                                     AI Incident Tracker
                                 </Link>
-                                <Badge variant="secondary">CSV Subscription</Badge>
                             </div>
                             <div className="flex items-center gap-2">
                                 <Button variant="outline" asChild>
@@ -126,7 +161,7 @@ export default function CsvSubscription() {
 
                 <div className="container mx-auto px-4 py-8">
                     <div className="max-w-2xl mx-auto">
-                        <Card>
+                        <Card className="bg-card/80 border-border/50">
                             <CardHeader className="text-center">
                                 <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
                                     <CheckCircle className="w-8 h-8 text-green-600" />
@@ -135,15 +170,15 @@ export default function CsvSubscription() {
                             </CardHeader>
                             <CardContent className="text-center space-y-4">
                                 <p className="text-muted-foreground">
-                                    Thank you for subscribing to our CSV data exports. You'll receive your first export according to your selected frequency.
+                                    Thank you for subscribing to our CSV data exports. A detailed confirmation email has been sent to your inbox.
                                 </p>
                                 <div className="bg-muted p-4 rounded-lg">
                                     <h4 className="font-semibold mb-2">What happens next?</h4>
                                     <ul className="text-sm text-muted-foreground space-y-1 text-left">
-                                        <li>• You'll receive a confirmation email shortly</li>
-                                        <li>• Your first data export will be sent based on your frequency preference</li>
-                                        <li>• You can manage your subscription anytime by contacting support</li>
-                                        <li>• All exports include the latest incident data matching your filters</li>
+                                        <li>• Check your email for detailed subscription confirmation</li>
+                                        <li>• Your first data export will be sent automatically based on your frequency</li>
+                                        <li>• Each export will contain the latest incident data matching your filters</li>
+                                        <li>• Contact support anytime to modify or cancel your subscription</li>
                                     </ul>
                                 </div>
                                 <div className="flex gap-2 justify-center">
@@ -165,14 +200,13 @@ export default function CsvSubscription() {
     return (
         <div className="min-h-screen bg-background">
             {/* Header */}
-            <div className="border-b bg-white/50 backdrop-blur-sm sticky top-0 z-40">
+            <div className="border-b bg-card/50 backdrop-blur-sm sticky top-0 z-40">
                 <div className="container mx-auto px-4 py-4">
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-4">
                             <Link to="/" className="text-2xl font-bold text-primary">
                                 AI Incident Tracker
                             </Link>
-                            <Badge variant="secondary">CSV Subscription</Badge>
                         </div>
                         <div className="flex items-center gap-2">
                             <Button variant="outline" asChild>
@@ -209,7 +243,7 @@ export default function CsvSubscription() {
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                         {/* Subscription Form */}
                         <div className="lg:col-span-2">
-                            <Card>
+                            <Card className="bg-card/80 border-border/50">
                                 <CardHeader>
                                     <CardTitle className="flex items-center gap-2">
                                         <Mail className="w-5 h-5" />
@@ -330,7 +364,7 @@ export default function CsvSubscription() {
                                                             <FormDescription>
                                                                 Leave empty to include all severity levels
                                                             </FormDescription>
-                                                            <div className="flex flex-wrap gap-2">
+                                                            <div className="flex flex-wrap gap-4">
                                                                 {severities.map((severity) => (
                                                                     <FormField
                                                                         key={severity}
@@ -340,7 +374,7 @@ export default function CsvSubscription() {
                                                                             return (
                                                                                 <FormItem
                                                                                     key={severity}
-                                                                                    className="flex flex-row items-start space-x-3 space-y-0"
+                                                                                    className="flex flex-row items-center space-x-2 space-y-0"
                                                                                 >
                                                                                     <FormControl>
                                                                                         <Checkbox
@@ -356,7 +390,7 @@ export default function CsvSubscription() {
                                                                                             }}
                                                                                         />
                                                                                     </FormControl>
-                                                                                    <FormLabel className="text-sm font-normal">
+                                                                                    <FormLabel className="text-sm font-normal cursor-pointer">
                                                                                         {severity}
                                                                                     </FormLabel>
                                                                                 </FormItem>
@@ -377,42 +411,97 @@ export default function CsvSubscription() {
                                                         <FormItem>
                                                             <FormLabel>Countries</FormLabel>
                                                             <FormDescription>
-                                                                Leave empty to include all countries
+                                                                Leave empty to include all countries. Select specific countries to filter the export data.
                                                             </FormDescription>
-                                                            <div className="grid grid-cols-3 gap-2 max-h-32 overflow-y-auto">
-                                                                {countries.map((country) => (
+                                                            <div className="border rounded-lg bg-muted/30">
+                                                                {/* Search Input */}
+                                                                <div className="p-3 border-b bg-background/50">
+                                                                    <div className="relative mb-3">
+                                                                        <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                                                                        <Input
+                                                                            placeholder="Search countries..."
+                                                                            value={countrySearch}
+                                                                            onChange={(e) => setCountrySearch(e.target.value)}
+                                                                            className="pl-8 h-9"
+                                                                        />
+                                                                    </div>
+
+                                                                    {/* Check All / Uncheck All */}
                                                                     <FormField
-                                                                        key={country}
                                                                         control={form.control}
                                                                         name="countries"
-                                                                        render={({ field }) => {
-                                                                            return (
-                                                                                <FormItem
-                                                                                    key={country}
-                                                                                    className="flex flex-row items-start space-x-3 space-y-0"
-                                                                                >
-                                                                                    <FormControl>
-                                                                                        <Checkbox
-                                                                                            checked={field.value?.includes(country)}
-                                                                                            onCheckedChange={(checked) => {
-                                                                                                return checked
-                                                                                                    ? field.onChange([...(field.value || []), country])
-                                                                                                    : field.onChange(
-                                                                                                        field.value?.filter(
-                                                                                                            (value) => value !== country
-                                                                                                        )
-                                                                                                    )
-                                                                                            }}
-                                                                                        />
-                                                                                    </FormControl>
-                                                                                    <FormLabel className="text-sm font-normal">
-                                                                                        {country}
-                                                                                    </FormLabel>
-                                                                                </FormItem>
-                                                                            )
-                                                                        }}
+                                                                        render={({ field }) => (
+                                                                            <div className="flex items-center space-x-2">
+                                                                                <Checkbox
+                                                                                    checked={areAllFilteredCountriesSelected(field.value || [])}
+                                                                                    ref={(el) => {
+                                                                                        if (el) {
+                                                                                            el.indeterminate = !areAllFilteredCountriesSelected(field.value || []) &&
+                                                                                                areSomeFilteredCountriesSelected(field.value || []);
+                                                                                        }
+                                                                                    }}
+                                                                                    onCheckedChange={(checked) => handleSelectAllCountries(field, checked as boolean)}
+                                                                                />
+                                                                                <label className="text-sm font-medium cursor-pointer">
+                                                                                    {areAllFilteredCountriesSelected(field.value || []) ? 'Uncheck All' : 'Check All'}
+                                                                                    {countrySearch && ` (${filteredCountries.length} shown)`}
+                                                                                </label>
+                                                                            </div>
+                                                                        )}
                                                                     />
-                                                                ))}
+                                                                </div>
+
+                                                                {/* Countries List */}
+                                                                <div className="p-3 max-h-48 overflow-y-auto">
+                                                                    {filteredCountries.length > 0 ? (
+                                                                        <div className="grid grid-cols-2 gap-2">
+                                                                            {filteredCountries.map((country) => (
+                                                                                <FormField
+                                                                                    key={country}
+                                                                                    control={form.control}
+                                                                                    name="countries"
+                                                                                    render={({ field }) => {
+                                                                                        return (
+                                                                                            <FormItem
+                                                                                                key={country}
+                                                                                                className="flex flex-row items-start space-x-2 space-y-0"
+                                                                                            >
+                                                                                                <FormControl>
+                                                                                                    <Checkbox
+                                                                                                        checked={field.value?.includes(country)}
+                                                                                                        onCheckedChange={(checked) => {
+                                                                                                            return checked
+                                                                                                                ? field.onChange([...(field.value || []), country])
+                                                                                                                : field.onChange(
+                                                                                                                    field.value?.filter(
+                                                                                                                        (value) => value !== country
+                                                                                                                    )
+                                                                                                                )
+                                                                                                        }}
+                                                                                                    />
+                                                                                                </FormControl>
+                                                                                                <FormLabel className="text-xs font-normal leading-tight cursor-pointer">
+                                                                                                    {country}
+                                                                                                </FormLabel>
+                                                                                            </FormItem>
+                                                                                        )
+                                                                                    }}
+                                                                                />
+                                                                            ))}
+                                                                        </div>
+                                                                    ) : (
+                                                                        <div className="text-center py-4 text-sm text-muted-foreground">
+                                                                            No countries found matching "{countrySearch}"
+                                                                        </div>
+                                                                    )}
+
+                                                                    <div className="text-xs text-muted-foreground mt-2 pt-2 border-t">
+                                                                        {countrySearch ?
+                                                                            `${filteredCountries.length} of ${countries.length} countries shown` :
+                                                                            `${countries.length} countries available`
+                                                                        }
+                                                                    </div>
+                                                                </div>
                                                             </div>
                                                         </FormItem>
                                                     )}
@@ -508,7 +597,7 @@ export default function CsvSubscription() {
 
                         {/* Info Sidebar */}
                         <div className="lg:col-span-1 space-y-4">
-                            <Card>
+                            <Card className="bg-card/80 border-border/50">
                                 <CardHeader>
                                     <CardTitle className="flex items-center gap-2">
                                         <Calendar className="w-5 h-5" />
@@ -531,7 +620,7 @@ export default function CsvSubscription() {
                                 </CardContent>
                             </Card>
 
-                            <Card>
+                            <Card className="bg-card/80 border-border/50">
                                 <CardHeader>
                                     <CardTitle>What's Included</CardTitle>
                                 </CardHeader>
@@ -547,7 +636,7 @@ export default function CsvSubscription() {
                                 </CardContent>
                             </Card>
 
-                            <Card>
+                            <Card className="bg-card/80 border-border/50">
                                 <CardHeader>
                                     <CardTitle>Need Help?</CardTitle>
                                 </CardHeader>

@@ -4,21 +4,38 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { Copy, ExternalLink, Key, Database, Download, FileText } from 'lucide-react';
+import { Copy, ExternalLink, Database, Download, FileText } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { ApiKeyManager } from '@/components/api/ApiKeyManager';
 
 export default function ApiDocs() {
     const [selectedEndpoint, setSelectedEndpoint] = useState('statistics');
 
     const baseUrl = `http://${window.location.hostname}:8800`;
 
-    const copyToClipboard = (text: string) => {
-        navigator.clipboard.writeText(text);
-        toast.success('Copied to clipboard!');
+    const copyToClipboard = async (text: string) => {
+        try {
+            if (navigator.clipboard && window.isSecureContext) {
+                await navigator.clipboard.writeText(text);
+                toast.success('Copied to clipboard!');
+            } else {
+                // Fallback for non-HTTPS environments
+                const textArea = document.createElement('textarea');
+                textArea.value = text;
+                textArea.style.position = 'fixed';
+                textArea.style.opacity = '0';
+                document.body.appendChild(textArea);
+                textArea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textArea);
+                toast.success('Copied to clipboard!');
+            }
+        } catch (error) {
+            console.error('Failed to copy to clipboard:', error);
+            toast.error('Failed to copy to clipboard. Please copy manually.');
+        }
     };
-
+    
     const endpoints = [
         {
             id: 'statistics',
@@ -72,29 +89,29 @@ export default function ApiDocs() {
                 id: 'number'
             }
         },
-        {
-            id: 'admin-reports',
-            method: 'GET',
-            path: '/admin/reports',
-            title: 'Get Admin Reports',
-            description: 'Retrieve all manual reports for admin review',
-            requestBody: null,
-            response: [
-                {
-                    id: 'number',
-                    title: 'string',
-                    description: 'string',
-                    url: 'string',
-                    severity: 'string',
-                    date: 'string',
-                    country: 'string[]',
-                    category: 'string',
-                    created_at: 'string',
-                    manual: 'boolean',
-                    status: 'string'
-                }
-            ]
-        }
+        // {
+        //     id: 'admin-reports',
+        //     method: 'GET',
+        //     path: '/admin/reports',
+        //     title: 'Get Admin Reports',
+        //     description: 'Retrieve all manual reports for admin review',
+        //     requestBody: null,
+        //     response: [
+        //         {
+        //             id: 'number',
+        //             title: 'string',
+        //             description: 'string',
+        //             url: 'string',
+        //             severity: 'string',
+        //             date: 'string',
+        //             country: 'string[]',
+        //             category: 'string',
+        //             created_at: 'string',
+        //             manual: 'boolean',
+        //             status: 'string'
+        //         }
+        //     ]
+        // }
     ];
 
     const currentEndpoint = endpoints.find(e => e.id === selectedEndpoint);
@@ -102,14 +119,13 @@ export default function ApiDocs() {
     return (
         <div className="min-h-screen bg-background">
             {/* Header */}
-            <div className="border-b bg-white/50 backdrop-blur-sm sticky top-0 z-40">
+            <div className="border-b bg-card/50 backdrop-blur-sm sticky top-0 z-40">
                 <div className="container mx-auto px-4 py-4">
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-4">
                             <Link to="/" className="text-2xl font-bold text-primary">
                                 AI Incident Tracker
                             </Link>
-                            <Badge variant="secondary">Public API</Badge>
                         </div>
                         <div className="flex items-center gap-2">
                             <Button variant="outline" asChild>
@@ -141,15 +157,6 @@ export default function ApiDocs() {
                                 </CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-2">
-                                <Button
-                                    variant={selectedEndpoint === 'api-keys' ? "default" : "ghost"}
-                                    className="w-full justify-start"
-                                    onClick={() => setSelectedEndpoint('api-keys')}
-                                >
-                                    <Key className="w-4 h-4 mr-2" />
-                                    API Keys
-                                </Button>
-                                <Separator className="my-2" />
                                 {endpoints.map((endpoint) => (
                                     <Button
                                         key={endpoint.id}
@@ -172,7 +179,7 @@ export default function ApiDocs() {
                         <Card className="mt-4">
                             <CardHeader>
                                 <CardTitle className="flex items-center gap-2">
-                                    <Key className="w-5 h-5" />
+                                    <FileText className="w-5 h-5" />
                                     Quick Start
                                 </CardTitle>
                             </CardHeader>
@@ -197,13 +204,49 @@ export default function ApiDocs() {
                                 </div>
                             </CardContent>
                         </Card>
+
+                        <Card className="mt-4">
+                            <CardHeader>
+                                <CardTitle className="flex items-center gap-2">
+                                    <FileText className="w-5 h-5" />
+                                    API Information
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent className="space-y-4">
+                                <div>
+                                    <h4 className="font-semibold mb-2 text-sm">Rate Limiting</h4>
+                                    <p className="text-xs text-muted-foreground">
+                                        No rate limits currently applied. Please use responsibly.
+                                    </p>
+                                </div>
+                                <Separator />
+                                <div>
+                                    <h4 className="font-semibold mb-2 text-sm">Error Handling</h4>
+                                    <p className="text-xs text-muted-foreground">
+                                        Standard HTTP status codes with "detail" field in error responses.
+                                    </p>
+                                </div>
+                                <Separator />
+                                <div>
+                                    <h4 className="font-semibold mb-2 text-sm">CORS</h4>
+                                    <p className="text-xs text-muted-foreground">
+                                        Enabled for all origins. Cross-domain requests allowed.
+                                    </p>
+                                </div>
+                                <Separator />
+                                <div>
+                                    <h4 className="font-semibold mb-2 text-sm">Data Updates</h4>
+                                    <p className="text-xs text-muted-foreground">
+                                        Updated regularly via automated scraping. Check last_update_time in response.
+                                    </p>
+                                </div>
+                            </CardContent>
+                        </Card>
                     </div>
 
                     {/* Main Content */}
                     <div className="lg:col-span-3">
-                        {selectedEndpoint === 'api-keys' ? (
-                            <ApiKeyManager />
-                        ) : currentEndpoint && (
+                        {currentEndpoint && (
                             <div className="space-y-6">
                                 {/* Endpoint Header */}
                                 <Card>
@@ -332,44 +375,6 @@ export default function ApiDocs() {
                         )}
                     </div>
 
-                    {/* Additional Information */}
-                    <Card className="mt-8">
-                        <CardHeader>
-                            <CardTitle className="flex items-center gap-2">
-                                <FileText className="w-5 h-5" />
-                                Additional Information
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            <div>
-                                <h4 className="font-semibold mb-2">Rate Limiting</h4>
-                                <p className="text-sm text-muted-foreground">
-                                    Currently, there are no rate limits applied to the API. However, please use the API responsibly and avoid excessive requests.
-                                </p>
-                            </div>
-                            <Separator />
-                            <div>
-                                <h4 className="font-semibold mb-2">Error Handling</h4>
-                                <p className="text-sm text-muted-foreground">
-                                    The API returns standard HTTP status codes. Error responses include a "detail" field with more information about the error.
-                                </p>
-                            </div>
-                            <Separator />
-                            <div>
-                                <h4 className="font-semibold mb-2">CORS</h4>
-                                <p className="text-sm text-muted-foreground">
-                                    Cross-Origin Resource Sharing (CORS) is enabled for all origins. You can make requests from any domain.
-                                </p>
-                            </div>
-                            <Separator />
-                            <div>
-                                <h4 className="font-semibold mb-2">Data Updates</h4>
-                                <p className="text-sm text-muted-foreground">
-                                    The incident data is updated regularly through automated scraping. The last update time is included in the statistics response.
-                                </p>
-                            </div>
-                        </CardContent>
-                    </Card>
                 </div>
             </div>
         </div>
